@@ -1,0 +1,50 @@
+{
+  "name": "post2clip-v2-server",
+  "version": "2.0.0",
+  "description": "Post2Clip v2 - Server with PostgreSQL Database Integration",
+  "main": "server-auth-test.js",
+  "scripts": {
+    "start": "node server-auth-test.js",
+    "dev": "nodemon server-auth-test.js",
+    "start:auth": "node server-auth-test.js",
+    "dev:auth": "nodemon server-auth-test.js",
+    "db:migrate": "node database/migrate.js",
+    "db:test": "node -e \"require('./database/connection').connect().then(() => console.log('Database connection successful!')).catch(console.error)\"",
+    "test": "echo \"Tests not implemented yet\" && exit 0"
+  },
+  "keywords": [
+    "post2clip",
+    "video-creation",
+    "web-scraping",
+    "ffmpeg",
+    "postgresql",
+    "render.com"
+  ],
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "fluent-ffmpeg": "^2.1.2",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.7",
+    "pg": "^8.16.3",
+    "puppeteer": "^23.0.0",
+    "sharp": "^0.33.0",
+    "stripe": "^14.7.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/pagereel-v2.git"
+  },
+  "author": "Your Name",
+  "license": "MIT"
+}

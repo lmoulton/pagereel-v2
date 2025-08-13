@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post2Clip: Convert Blog Post Images into Social Media Videos</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(180deg, #6e66c7 0%, #2fd7d5 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 530px; /* Form width (450px) + padding (40px * 2) */
+            width: 100%;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            transition: max-width 0.3s ease;
+        }
+
+        .container.expanded {
+            max-width: 1400px;
+        }
+
+        .main-content {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .form-section {
+            flex: 0 0 450px;
+            min-width: 0;
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .main-content.expanded {
+            justify-content: flex-start;
+        }
+
+        .main-content.expanded .form-section {
+            width: 450px;
+        }
+
+        .preview-section {
+            flex: 1;
+            min-width: 0;
+            display: none;
+        }
+
+        .preview-section.active {
+            display: block;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+                gap: 30px;
+            }
+            
+            .form-section {
+                flex: none;
+                width: 100%;
+            }
+            
+            .preview-section {
+                width: 100%;
+            }
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+
+        .logo {
+            height: 48px;
+            width: auto;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .help-text {
+            margin-top: 6px;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .tag-input-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            min-height: 48px;
+            align-items: center;
+            transition: border-color 0.3s;
+            cursor: text;
+        }
+
+        .tag-input-container:focus-within {
+            border-color: #667eea;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            animation: tagSlideIn 0.2s ease;
+        }
+
+        @keyframes tagSlideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .tag-remove {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.3);
+            border: none;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: white;
+            transition: background 0.2s;
+        }
+
+        .tag-remove:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .tag-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            min-width: 150px;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        .tag-input::placeholder {
+            color: #aaa;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .format-selector {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+            font-size: 1rem;
+            color: #333;
+            cursor: pointer;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .format-selector:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .format-selector:hover {
+            border-color: #667eea;
+        }
+
+        .status {
+            margin-top: 40px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #90caf9;
+        }
+
+        .status.success {
+            background: linear-gradient(135deg, rgba(110, 102, 199, 0.1) 0%, rgba(47, 215, 213, 0.1) 100%);
+            color: #6e66c7;
+            border: 1px solid rgba(110, 102, 199, 0.3);
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef5350;
+        }
+
+        .download-btn {
+            display: block;
+            width: 100%;
+            margin-top: 15px;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 500;
+            text-align: center;
+            transition: background 0.3s;
+            box-sizing: border-box;
+        }
+
+        .download-btn:hover {
+            background: #45a049;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .specs {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .specs h3 {
+            color: #555;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .specs ul {
+            list-style: none;
+            font-size: 0.85rem;
+            color: #777;
+        }
+
+        .specs li {
+            padding: 4px 0;
+        }
+
+        .specs li:before {
+            content: "✓ ";
+            color: #6e66c7;
+            font-weight: bold;
+            margin-right: 5px;
+        }
+
+        /* Step indicators */
+        .step-indicator {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            border-radius: 12px;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 500;
+        }
+
+        .step.active {
+            color: white;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            text-decoration-thickness: 2px;
+        }
+
+        .step.completed {
+            color: white;
+        }
+
+        .step-number {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            color: #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .step.active .step-number {
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+        }
+
+        .step.completed .step-number {
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+        }
+
+        .step-divider {
+            width: 30px;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 1px;
+        }
+
+        .step.completed + .step-divider {
+            background: white;
+        }
+
+        /* Preview section styles */
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .preview-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .image-count {
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .preview-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn-secondary {
+            padding: 8px 16px;
+            background: #f5f5f5;
+            color: #666;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: #e8e8e8;
+            border-color: #ccc;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .image-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .image-grid::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        .image-grid::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        .image-grid::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        .image-item {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #f5f5f5;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+
+        .image-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .image-item.selected {
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+
+        .image-item.removed {
+            opacity: 0.4;
+            border-color: #ef5350;
+            box-shadow: 0 0 0 2px rgba(239, 83, 80, 0.2);
+        }
+
+        .image-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.2s ease;
+        }
+
+        .image-item:hover img {
+            transform: scale(1.05);
+        }
+
+        .image-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .image-item:hover .image-overlay {
+            opacity: 1;
+        }
+
+        .remove-btn {
+            background: rgba(239, 83, 80, 0.9);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: bold;
+        }
+
+        .remove-btn:hover {
+            background: rgba(239, 83, 80, 1);
+            transform: scale(1.1);
+        }
+
+        .select-checkbox {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .image-item.selected .select-checkbox {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+
+        .select-checkbox::after {
+            content: "✓";
+            font-size: 12px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .image-item.selected .select-checkbox::after {
+            opacity: 1;
+        }
+
+        .loading-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 15px;
+        }
+
+        .loading-item {
+            aspect-ratio: 1;
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            border-radius: 10px;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state h3 {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .empty-state p {
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .step-button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .step-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .step-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .step-button.secondary {
+            background: #f5f5f5;
+            color: #666;
+            border: 1px solid #ddd;
+        }
+
+        .step-button.secondary:hover:not(:disabled) {
+            background: #e8e8e8;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        #createVideoSection {
+            margin-top: 30px;
+        }
+
+        /* Duration Slider Styles */
+        .duration-slider-container {
+            position: relative;
+            margin: 16px 0;
+            padding: 20px 0 10px 0;
+        }
+
+        .duration-slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px 0;
+        }
+
+        .duration-slider:focus {
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+        }
+
+        /* Webkit (Chrome, Safari) */
+        .duration-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .duration-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .duration-slider::-webkit-slider-thumb:active {
+            transform: scale(1.15);
+        }
+
+        /* Firefox */
+        .duration-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6e66c7 0%, #2fd7d5 100%);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .duration-slider::-moz-range-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .duration-slider::-moz-range-track {
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            border: none;
+        }
+
+        /* Labels below slider */
+        .duration-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            padding: 0 12px;
+            position: relative;
+        }
+
+        .duration-label {
+            font-size: 0.8rem;
+            color: #888;
+            text-align: center;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            user-select: none;
+        }
+
+        .duration-label.active {
+            color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+            font-weight: 600;
+        }
+
+        .duration-label:hover {
+            color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        /* Duration display */
+        .duration-display {
+            text-align: center;
+            margin-top: 12px;
+            padding: 8px 16px;
+            background: rgba(102, 126, 234, 0.08);
+            border-radius: 8px;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            font-size: 0.9rem;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .duration-display span {
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 768px) {
+            .duration-slider::-webkit-slider-thumb {
+                width: 28px;
+                height: 28px;
+            }
+            
+            .duration-slider::-moz-range-thumb {
+                width: 28px;
+                height: 28px;
+            }
+            
+            .duration-labels {
+                padding: 0 14px;
+            }
+            
+            .duration-label {
+                font-size: 0.85rem;
+                padding: 6px 10px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .image-grid {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+                gap: 12px;
+                max-height: 400px;
+            }
+            
+            .preview-header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+            
+            .preview-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .step-indicator {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+
+            .step-divider {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="logo.svg" alt="Post2Clip" class="logo">
+            <p class="subtitle">Turn your blog post images into social media videos</p>
+            
+            <!-- Step Indicator -->
+            <div class="step-indicator">
+                <div class="step active" id="step1">
+                    <div class="step-number">1</div>
+                    <span>Find Images</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step" id="step2">
+                    <div class="step-number">2</div>
+                    <span>Create Video</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <!-- Form Section -->
+            <div class="form-section">
+                <form id="reelForm">
+                    <div class="form-group">
+                        <label for="url">Page URL</label>
+                        <input 
+                            type="url" 
+                            id="url" 
+                            name="url" 
+                            placeholder="https://example.com/gallery"
+                            required
+                            aria-describedby="url-help"
+                        >
+                        <p class="help-text" id="url-help">Enter the full URL of the page containing images</p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="cssClass">Include CSS Selector (Optional)</label>
+                        <input 
+                            type="text" 
+                            id="cssClass" 
+                            name="cssClass" 
+                            placeholder=".gallery-container or #photos"
+                            aria-describedby="css-help"
+                        >
+                        <p class="help-text" id="css-help">Target specific images by entering a CSS class or ID selector. Leave empty to capture all images.</p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="excludeClassInput">Exclude CSS Selectors (Optional)</label>
+                        <div class="tag-input-container" id="tagContainer" role="listbox" aria-label="Excluded CSS selectors">
+                            <input 
+                                type="text" 
+                                class="tag-input"
+                                id="excludeClassInput" 
+                                placeholder="Type selector and press Enter (e.g., .logo, #ad)"
+                                aria-describedby="exclude-help"
+                            >
+                        </div>
+                        <input type="hidden" id="excludeClass" name="excludeClass">
+                        <p class="help-text" id="exclude-help">Add multiple CSS selectors to exclude. Press Enter or comma to add each selector.</p>
+                    </div>
+                    
+                    <button type="submit" id="findImagesBtn" class="step-button" aria-describedby="button-help">
+                        <span id="btnText">Find Images</span>
+                    </button>
+                    <p class="help-text" id="button-help">Step 1: Search for images on the webpage</p>
+                </form>
+                
+                <div id="status" class="status" role="status" aria-live="polite"></div>
+                
+                <!-- Create Video Form (Hidden Initially) -->
+                <div id="createVideoSection" style="display: none;">
+                    <!-- Video Format Selector -->
+                    <div class="form-group">
+                        <label for="videoFormat">Video Format</label>
+                        <select id="videoFormat" name="videoFormat" class="format-selector">
+                            <option value="9:16">9:16 (Portrait) - Instagram Reels & TikTok</option>
+                            <option value="1:1">1:1 (Square) - Instagram Posts & Facebook</option>
+                            <option value="16:9">16:9 (Widescreen) - YouTube & Twitter</option>
+                        </select>
+                        <p class="help-text">Choose the aspect ratio for your target platform</p>
+                    </div>
+                    
+                    <!-- Duration Selector -->
+                    <div class="form-group">
+                        <label for="imageDuration">Image Duration</label>
+                        <div class="duration-slider-container">
+                            <input 
+                                type="range" 
+                                id="imageDuration" 
+                                name="imageDuration" 
+                                min="1" 
+                                max="5" 
+                                value="2" 
+                                step="1"
+                                class="duration-slider"
+                                aria-describedby="duration-help"
+                            >
+                            <div class="duration-labels">
+                                <span class="duration-label" data-value="1" tabindex="0" role="button" aria-label="Set duration to 1 second">1s</span>
+                                <span class="duration-label" data-value="2" tabindex="0" role="button" aria-label="Set duration to 2 seconds">2s</span>
+                                <span class="duration-label" data-value="3" tabindex="0" role="button" aria-label="Set duration to 3 seconds">3s</span>
+                                <span class="duration-label" data-value="4" tabindex="0" role="button" aria-label="Set duration to 4 seconds">4s</span>
+                                <span class="duration-label" data-value="5" tabindex="0" role="button" aria-label="Set duration to 5 seconds">5s</span>
+                            </div>
+                            <div class="duration-display">
+                                <span id="durationValue">2</span> seconds per image
+                            </div>
+                        </div>
+                        <p class="help-text" id="duration-help">Choose how long each image displays in your video (1-5 seconds)</p>
+                    </div>
+                    
+                    <button id="createVideoBtn" class="step-button" disabled>
+                        <span id="createBtnText">Create Video</span>
+                    </button>
+                    <button id="backToFormBtn" class="step-button secondary" style="margin-top: 10px;">
+                        Back to Form
+                    </button>
+                </div>
+                
+                <div class="specs">
+                    <h3>Video Specifications</h3>
+                    <ul>
+                        <li>Resolution: 1080x1920 (9:16 aspect ratio)</li>
+                        <li>Format: MP4 (H.264)</li>
+                        <li>Frame rate: 30 FPS</li>
+                        <li>Image duration: <span id="specDuration">2</span> seconds each</li>
+                        <li>Perfect for Instagram Reels & TikTok</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Preview Section -->
+            <div class="preview-section" id="previewSection">
+                <div class="preview-header">
+                    <div class="preview-title">
+                        <span>Found Images</span>
+                        <span class="image-count" id="imageCount">0 selected</span>
+                    </div>
+                </div>
+                
+                <div id="imageGrid" class="image-grid" role="grid" aria-label="Image selection grid">
+                    <!-- Images will be populated here -->
+                </div>
+                
+                <!-- Loading State -->
+                <div id="loadingGrid" class="loading-grid" style="display: none;" aria-label="Loading images">
+                    <!-- Loading items will be generated here -->
+                </div>
+                
+                <!-- Empty State -->
+                <div id="emptyState" class="empty-state" style="display: none;">
+                    <h3>No images found</h3>
+                    <p>Try adjusting your CSS selectors or check if the webpage contains images.</p>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div id="progressContainer" style="display: none;">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+                    </div>
+                    <p id="progressText" style="text-align: center; font-size: 0.9rem; color: #666; margin-top: 10px;">
+                        Processing images...
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const form = document.getElementById('reelForm');
+        const status = document.getElementById('status');
+        const findImagesBtn = document.getElementById('findImagesBtn');
+        const btnText = document.getElementById('btnText');
+        const createVideoBtn = document.getElementById('createVideoBtn');
+        const createBtnText = document.getElementById('createBtnText');
+        const backToFormBtn = document.getElementById('backToFormBtn');
+        const createVideoSection = document.getElementById('createVideoSection');
+        const previewSection = document.getElementById('previewSection');
+        const mainContent = document.querySelector('.main-content');
+        const container = document.querySelector('.container');
+        const imageGrid = document.getElementById('imageGrid');
+        const loadingGrid = document.getElementById('loadingGrid');
+        const emptyState = document.getElementById('emptyState');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const imageCount = document.getElementById('imageCount');
+        const step1 = document.getElementById('step1');
+        const step2 = document.getElementById('step2');
+        const imageDurationSlider = document.getElementById('imageDuration');
+        const durationValue = document.getElementById('durationValue');
+        const durationLabels = document.querySelectorAll('.duration-label');
+        const specDuration = document.getElementById('specDuration');
+        
+        // Tag input functionality
+        const tagContainer = document.getElementById('tagContainer');
+        const excludeClassInput = document.getElementById('excludeClassInput');
+        const excludeClassHidden = document.getElementById('excludeClass');
+        let excludeTags = [];
+
+        // App state
+        let currentImages = [];
+        let selectedImages = new Set();
+        let currentStep = 1;
+
+        // Initialize
+        updateImageCount();
+        updateDurationLabels();
+        
+        function addTag(text) {
+            text = text.trim();
+            if (!text || excludeTags.includes(text)) return;
+            
+            excludeTags.push(text);
+            updateHiddenInput();
+            
+            const tag = document.createElement('div');
+            tag.className = 'tag';
+            tag.innerHTML = `
+                <span>${text}</span>
+                <button type="button" class="tag-remove" data-tag="${text}" aria-label="Remove ${text}">×</button>
+            `;
+            
+            tagContainer.insertBefore(tag, excludeClassInput);
+            
+            tag.querySelector('.tag-remove').addEventListener('click', function() {
+                removeTag(this.dataset.tag);
+            });
+        }
+
+        function removeTag(text) {
+            excludeTags = excludeTags.filter(tag => tag !== text);
+            updateHiddenInput();
+            
+            const tags = tagContainer.querySelectorAll('.tag');
+            tags.forEach(tag => {
+                if (tag.querySelector('span').textContent === text) {
+                    tag.remove();
+                }
+            });
+        }
+
+        function updateHiddenInput() {
+            excludeClassHidden.value = excludeTags.join(', ');
+        }
+
+        function updateImageCount() {
+            const selected = selectedImages.size;
+            const total = currentImages.length;
+            imageCount.textContent = `${selected} of ${total} selected`;
+            createVideoBtn.disabled = selected === 0;
+        }
+
+        function updateDurationLabels() {
+            const currentValue = imageDurationSlider.value;
+            durationValue.textContent = currentValue;
+            specDuration.textContent = currentValue;
+            
+            // Update active label
+            durationLabels.forEach(label => {
+                label.classList.remove('active');
+                if (label.dataset.value === currentValue) {
+                    label.classList.add('active');
+                }
+            });
+        }
+
+        function updateStepIndicator(step) {
+            currentStep = step;
+            
+            if (step === 1) {
+                step1.classList.add('active');
+                step1.classList.remove('completed');
+                step2.classList.remove('active', 'completed');
+            } else if (step === 2) {
+                step1.classList.add('completed');
+                step1.classList.remove('active');
+                step2.classList.add('active');
+                step2.classList.remove('completed');
+            }
+        }
+
+        function showLoading(count = 12) {
+            loadingGrid.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const loadingItem = document.createElement('div');
+                loadingItem.className = 'loading-item';
+                loadingGrid.appendChild(loadingItem);
+            }
+            
+            imageGrid.style.display = 'none';
+            loadingGrid.style.display = 'grid';
+            emptyState.style.display = 'none';
+        }
+
+        function hideLoading() {
+            loadingGrid.style.display = 'none';
+            imageGrid.style.display = 'grid';
+        }
+
+        function showEmptyState() {
+            imageGrid.style.display = 'none';
+            loadingGrid.style.display = 'none';
+            emptyState.style.display = 'block';
+        }
+
+        function createImageItem(imageUrl, index) {
+            const item = document.createElement('div');
+            item.className = 'image-item';
+            item.setAttribute('role', 'gridcell');
+            item.setAttribute('tabindex', '0');
+            item.setAttribute('aria-label', `Image ${index + 1}`);
+            
+            const isSelected = selectedImages.has(imageUrl);
+            if (isSelected) {
+                item.classList.add('selected');
+            }
+            
+            item.innerHTML = `
+                <img src="${imageUrl}" alt="Image ${index + 1}" loading="lazy">
+                <div class="select-checkbox" aria-hidden="true"></div>
+                <div class="image-overlay">
+                    <button class="remove-btn" aria-label="Remove image">×</button>
+                </div>
+            `;
+            
+            const img = item.querySelector('img');
+            const removeBtn = item.querySelector('.remove-btn');
+            
+            // Handle image loading errors
+            img.onerror = () => {
+                item.style.opacity = '0.3';
+                item.setAttribute('aria-label', `Image ${index + 1} - Failed to load`);
+            };
+            
+            // Toggle selection on click
+            item.addEventListener('click', (e) => {
+                if (e.target === removeBtn) return;
+                toggleImageSelection(imageUrl, item);
+            });
+            
+            // Keyboard navigation
+            item.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleImageSelection(imageUrl, item);
+                }
+            });
+            
+            // Remove image
+            removeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                removeImage(imageUrl, item);
+            });
+            
+            return item;
+        }
+
+        function toggleImageSelection(imageUrl, item) {
+            if (selectedImages.has(imageUrl)) {
+                selectedImages.delete(imageUrl);
+                item.classList.remove('selected');
+            } else {
+                selectedImages.add(imageUrl);
+                item.classList.add('selected');
+            }
+            updateImageCount();
+        }
+
+        function removeImage(imageUrl, item) {
+            selectedImages.delete(imageUrl);
+            currentImages = currentImages.filter(img => img !== imageUrl);
+            item.remove();
+            updateImageCount();
+            
+            if (currentImages.length === 0) {
+                showEmptyState();
+            }
+        }
+
+        function displayImages(images) {
+            currentImages = images;
+            selectedImages = new Set(images); // Select all by default
+            imageGrid.innerHTML = '';
+            
+            if (images.length === 0) {
+                showEmptyState();
+                return;
+            }
+            
+            images.forEach((imageUrl, index) => {
+                const item = createImageItem(imageUrl, index);
+                imageGrid.appendChild(item);
+            });
+            
+            hideLoading();
+            previewSection.classList.add('active');
+            mainContent.classList.add('expanded');
+            container.classList.add('expanded');
+            updateImageCount();
+        }
+
+        // Event Listeners
+        excludeClassInput.addEventListener('keydown', function(e) {
+            const value = this.value.trim();
+            
+            if ((e.key === 'Enter' || e.key === ',') && value) {
+                e.preventDefault();
+                const selectors = value.split(',').map(s => s.trim()).filter(s => s);
+                selectors.forEach(selector => addTag(selector));
+                this.value = '';
+            }
+            
+            if (e.key === 'Backspace' && !this.value && excludeTags.length > 0) {
+                removeTag(excludeTags[excludeTags.length - 1]);
+            }
+        });
+
+        excludeClassInput.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const pastedText = (e.clipboardData || window.clipboardData).getData('text');
+            const selectors = pastedText.split(',').map(s => s.trim()).filter(s => s);
+            selectors.forEach(selector => addTag(selector));
+            this.value = '';
+        });
+
+        tagContainer.addEventListener('click', function(e) {
+            if (e.target === this || e.target.classList.contains('tag-input-container')) {
+                excludeClassInput.focus();
+            }
+        });
+
+
+        // Duration slider event listeners
+        imageDurationSlider.addEventListener('input', updateDurationLabels);
+        imageDurationSlider.addEventListener('change', updateDurationLabels);
+
+        // Allow clicking on duration labels to set the value
+        durationLabels.forEach(label => {
+            label.addEventListener('click', () => {
+                imageDurationSlider.value = label.dataset.value;
+                updateDurationLabels();
+            });
+        });
+
+        // Keyboard navigation for duration labels
+        durationLabels.forEach(label => {
+            label.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    imageDurationSlider.value = label.dataset.value;
+                    updateDurationLabels();
+                }
+            });
+        });
+
+        backToFormBtn.addEventListener('click', () => {
+            form.style.display = 'block';
+            createVideoSection.style.display = 'none';
+            previewSection.classList.remove('active');
+            mainContent.classList.remove('expanded');
+            container.classList.remove('expanded');
+            updateStepIndicator(1);
+            
+            // Reset form state
+            status.style.display = 'none';
+            findImagesBtn.disabled = false;
+            btnText.textContent = 'Find Images';
+        });
+
+        // Step 1: Find Images
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const url = document.getElementById('url').value;
+            const cssClass = document.getElementById('cssClass').value;
+            const excludeClass = excludeClassHidden.value;
+            
+            // Show loading state
+            showLoading();
+            previewSection.classList.add('active');
+            mainContent.classList.add('expanded');
+            container.classList.add('expanded');
+            
+            findImagesBtn.disabled = true;
+            btnText.innerHTML = '<span class="spinner"></span>Finding Images...';
+            
+            try {
+                const response = await fetch('/scrape-images', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url, cssClass, excludeClass })
+                });
+                
+                let data;
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    data = await response.json();
+                } else {
+                    const text = await response.text();
+                    throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`);
+                }
+                
+                if (response.ok) {
+                    displayImages(data.images);
+                    status.className = 'status success';
+                    status.innerHTML = `Found ${data.images.length} images. Select the ones you want in your video.`;
+                    
+                    // Switch to step 2
+                    form.style.display = 'none';
+                    createVideoSection.style.display = 'block';
+                    updateStepIndicator(2);
+                } else {
+                    throw new Error(data.error || 'Failed to find images');
+                }
+            } catch (error) {
+                hideLoading();
+                showEmptyState();
+                status.className = 'status error';
+                status.innerHTML = `Error: ${error.message}`;
+            } finally {
+                findImagesBtn.disabled = false;
+                btnText.textContent = 'Find Images';
+            }
+        });
+
+        // Step 2: Create Video
+        createVideoBtn.addEventListener('click', async () => {
+            const selectedImageUrls = Array.from(selectedImages);
+            const duration = parseInt(imageDurationSlider.value);
+            const format = document.getElementById('videoFormat').value || '9:16';
+            
+            if (selectedImageUrls.length === 0) {
+                status.className = 'status error';
+                status.innerHTML = 'Please select at least one image to create a video.';
+                status.style.display = 'block';
+                return;
+            }
+            
+            // Show progress
+            progressContainer.style.display = 'block';
+            progressFill.style.width = '0%';
+            progressText.textContent = 'Creating your video reel...';
+            
+            createVideoBtn.disabled = true;
+            createBtnText.innerHTML = '<span class="spinner"></span>Creating Video...';
+            
+            try {
+                // Simulate progress updates
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 15;
+                    if (progress > 90) progress = 90;
+                    progressFill.style.width = `${progress}%`;
+                }, 500);
+                
+                const response = await fetch('/create-video', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        images: selectedImageUrls,
+                        duration: duration,
+                        format: format 
+                    })
+                });
+                
+                clearInterval(progressInterval);
+                progressFill.style.width = '100%';
+                
+                let data;
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    data = await response.json();
+                } else {
+                    const text = await response.text();
+                    throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`);
+                }
+                
+                if (response.ok) {
+                    status.className = 'status success';
+                    status.innerHTML = `
+                        Success! Created video from ${selectedImageUrls.length} images.
+                        <br>
+                        <a href="${data.videoUrl}" download class="download-btn">📥 Download Video</a>
+                    `;
+                    status.style.display = 'block';
+                    progressText.textContent = 'Video created successfully!';
+                } else {
+                    throw new Error(data.error || 'Failed to create video');
+                }
+            } catch (error) {
+                status.className = 'status error';
+                status.innerHTML = `Error: ${error.message}`;
+                progressContainer.style.display = 'none';
+            } finally {
+                createVideoBtn.disabled = false;
+                createBtnText.textContent = 'Create Video';
+            }
+        });
+    </script>
+</body>
+</html>

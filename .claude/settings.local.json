@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(npm install)",
+      "Bash(npm start)",
+      "Bash(gh repo edit:*)",
+      "Bash(gh repo view:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(curl:*)",
+      "Bash(npx create-react-app:*)",
+      "Bash(mv:*)",
+      "Bash(true)",
+      "Bash(npm install:*)",
+      "Bash(cp:*)",
+      "Bash(brew services start:*)",
+      "Bash(brew install:*)",
+      "Bash(pkill:*)",
+      "Bash(npm run client:dev:*)",
+      "Bash(node:*)",
+      "Bash(kill:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(npm run start:auth:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
